@@ -43,7 +43,7 @@ The server checks your password before it sends the page, so nobody without the 
 
 ## Live Angel One data
 
-Add these four environment variables in Vercel (Settings, then Environment Variables), then redeploy:
+Add these in Vercel (Settings, then Environment Variables), then redeploy:
 
 | Key | Value |
 |---|---|
@@ -52,16 +52,49 @@ Add these four environment variables in Vercel (Settings, then Environment Varia
 | `ANGEL_PIN` | Your Angel One login PIN |
 | `ANGEL_TOTP_SECRET` | The text key shown under the TOTP QR code |
 
-**Check it works:** after logging in, open `/api/status`. You should see `"ok": true`. If not, it names the missing variable or Angel One's error.
+Check it in the site's **Setup** tab. "Angel One login: working" means you're done.
 
-**What the routes do** (all need your login and are read-only, never placing orders):
+## Optional add-ons (all free)
 
-| Route | Returns |
+### 1. Sync and server alerts: Upstash Redis
+1. In Vercel, open your project, then **Storage** (or Marketplace), then **Upstash for Redis**, and **Create**. Connect it to this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you. If you create the database on upstash.com instead, add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` yourself.
+2. Redeploy. This turns on syncing your watchlist, holdings, journal and settings across phone and laptop, server-side alerts, the login lockout (5 wrong tries lock an IP for 15 minutes) and one shared Angel One session.
+
+### 2. Telegram alerts
+1. In Telegram, message **@BotFather**, send `/newbot`, follow the steps and copy the **bot token**.
+2. Open your new bot and send it any message (for example "hi").
+3. In a browser, open `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` and find `"chat":{"id": 123456789`. That number is your **chat ID**.
+4. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in Vercel and redeploy. Then press **Send test to Telegram** in the Alerts tab.
+
+### 3. Scheduler (checks alerts every 5 minutes, even with the page closed)
+1. Make a secret key: in PowerShell run `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')` and add it in Vercel as `ZS_CRON_KEY`. Redeploy.
+2. On **cron-job.org** (free), create a job:
+   - URL: `https://zs-ten-sepia.vercel.app/api/cron?key=YOUR_ZS_CRON_KEY`
+   - Schedule: every 5 minutes, Monday to Friday, 09:00 to 15:45 (time zone Asia/Kolkata).
+3. The job runs only during market hours, makes **one** quotes call for all alert symbols, and messages you on Telegram when an alert is crossed. Each alert fires once; re-arm it in the Alerts tab.
+
+Keep the cron URL private: the key in it is what lets the scheduler in.
+
+## What each tab does
+
+| Tab | Use it for |
 |---|---|
-| `/api/candles?sym=SUZLON&tf=15m` | Candles for `1m 3m 5m 15m 30m 1h 75m 1D` (75m is built from 15m, 5 per session) |
-| `/api/quotes?syms=SUZLON,AGL,NIFTY` | Live price, day high/low/open, previous close, volume |
-| `/api/status` | Whether the variables are set and the Angel One login works |
+| Desk | Watchlist, chart in any timeframe, zones, levels, your position, trade plans (long/short, delivery/intraday) |
+| Scanner | Find setups across many symbols (paced for Angel One), then View or + Watch |
+| Portfolio | Value, P&L, the loss if every stop hits, concentration, Angel One holdings import, stop alerts for all holdings |
+| Alerts | Price alerts: on screen, browser notification, and Telegram when set up |
+| Journal | Every trade; Exit at the current price with one click |
+| Setup | Capital, risk %, leverage, daily loss limit, connection checks, sync |
+| Help | Daily routine and how the rules work |
 
-**In the page:** the board's Live panel holds your watchlist (add or remove NSE symbols; `NIFTY` is the Nifty 50 benchmark). Daily candles load for every symbol when you open the page. Prices refresh every 30 seconds from 09:15 to 15:30 IST on weekdays. Pick any timeframe in the chart's menu; on intraday charts the daily order blocks are drawn as dashed bands so you can time entries inside them.
+## Trade ticket
+Every plan has **Trade ticket**: entry, stop, target, product (CNC or MIS), leverage and F&O lot size, all editable. It works out quantity from your ₹ risk and runs a checklist: reward:risk, risk limit, daily and weekly trend, news gaps, this stock's backtest, margin, concentration, the 14:45 cutoff and your daily loss limit. Then **Copy order**, **Set alerts** (entry, stop and target) or **Log in journal**.
 
-**Limits:** one Angel One login is reused while Vercel keeps the server warm, and candles are cached for 15 to 120 seconds to stay inside Angel One's request limits. Your Vercel server's IP changes, which is fine for data; placing orders by API would need a static IP.
+## How Zone Scope stays inside Angel One's limits
+- It only reads data and never places, changes or cancels orders.
+- The server queues every Angel One call: candles at least 0.6 s apart and at most 90 a minute; quotes at least 1.1 s apart and at most 40 a minute; logins at least 5 s apart.
+- One login session is reused for 6 hours and shared through Redis.
+- Candles are cached for 15 to 120 s and symbol lookups for 24 h. The scanner fetches one stock at a time. Nothing refreshes while the tab is hidden or the market is closed.
+
+## Vercel free-plan note
+The Hobby plan allows up to 12 server functions per deployment. This project uses 11 (`api/*.js`), so check with me before adding more.

@@ -1,4 +1,6 @@
-const { checkPassword, makeCookie, isAuthed, readBody, SECURITY_HEADERS } = require('../lib/auth');
+const { checkPassword, makeCookie, isAuthed, readBody, sameOrigin, clientIp, SECURITY_HEADERS } = require('../lib/auth');
+const store = require('../lib/store');
+const MAX_FAILS = 5, LOCK_SEC = 15 * 60;
 
 const page = msg => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,14 +27,21 @@ button{min-height:48px;border:0;border-radius:8px;background:#1240e0;color:#fff;
 module.exports = async (req, res) => {
   Object.entries(SECURITY_HEADERS).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method === 'POST') {
+    if (!sameOrigin(req)) { res.statusCode = 403; res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.end(page('Blocked: the login form must be sent from this site.')); }
+    const key = 'zs:fail:' + clientIp(req);
+    if (store.enabled()) {
+      try { const n = await store.get(key); if (n >= MAX_FAILS) { res.statusCode = 429; res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.end(page('Too many wrong attempts. Try again in 15 minutes.')); } } catch (e) {}
+    }
     const body = await readBody(req);
     if (checkPassword(body.password || '')) {
+      if (store.enabled()) { try { await store.del(key); } catch (e) {} }
       res.setHeader('Set-Cookie', makeCookie());
       res.statusCode = 303;
       res.setHeader('Location', '/');
       return res.end();
     }
-    // Slow down guessing: every wrong attempt waits 1.5 seconds.
+    // Slow down guessing: every wrong attempt waits 1.5 s, and 5 wrong attempts lock this IP for 15 minutes.
+    if (store.enabled()) { try { await store.incr(key, LOCK_SEC); } catch (e) {} }
     await new Promise(r => setTimeout(r, 1500));
     res.statusCode = 401;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

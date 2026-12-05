@@ -1,18 +1,21 @@
-// GET /api/status : checks the four Angel One variables are set and that login works.
-// Never returns the keys themselves. Login required.
-const { requireAuth, SECURITY_HEADERS } = require('../lib/auth');
+// GET /api/status : what is set up and whether the Angel One login works. Never returns keys.
+const { requireAuth, send, SECURITY_HEADERS } = require('../lib/auth');
 const { missingEnv, jwt } = require('../lib/angel');
+const store = require('../lib/store');
+const tg = require('../lib/telegram');
 
 module.exports = async (req, res) => {
   Object.entries(SECURITY_HEADERS).forEach(([k, v]) => res.setHeader(k, v));
   if (!requireAuth(req, res)) return;
-  res.setHeader('Content-Type', 'application/json');
-  const missing = missingEnv();
-  if (missing.length) return res.end(JSON.stringify({ ok: false, missing, error: 'Add these in Vercel > Settings > Environment Variables, then redeploy.' }));
-  try {
-    await jwt(true);
-    res.end(JSON.stringify({ ok: true, message: 'Angel One login works.' }));
-  } catch (e) {
-    res.end(JSON.stringify({ ok: false, error: String(e.message || e) }));
+  const out = {
+    angel: { ok: false, missing: missingEnv() },
+    storage: store.enabled(),
+    telegram: tg.enabled(),
+    cronKey: !!(process.env.ZS_CRON_KEY && process.env.ZS_CRON_KEY.length >= 20)
+  };
+  if (!out.angel.missing.length) {
+    try { await jwt(false); out.angel.ok = true; } catch (e) { out.angel.error = String(e.message || e); }
   }
+  out.ok = out.angel.ok;
+  return send(res, 200, out);
 };
