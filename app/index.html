@@ -216,7 +216,7 @@ body.is-locked>*:not(.lock):not(script):not(style){visibility:hidden}
 </style>
   <div class="plans">
     <div class="phead">
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><h3 id="ptitle">Trade plans (long)</h3><div class="chips" id="sidesel"><button type="button" data-side="L" aria-pressed="true">Long</button><button type="button" data-side="S" aria-pressed="false">Short</button></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><h3 id="ptitle">Trade plans (long)</h3><div class="chips" id="sidesel"><button type="button" data-side="L" aria-pressed="true">Long</button><button type="button" data-side="S" aria-pressed="false">Short</button></div><select id="pbase" aria-label="Build plans from" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink);font-size:14px"><option value="chart">Plans from chart timeframe</option><option value="D">Plans always from daily</option></select></div>
       <form class="cfg" id="cfg" autocomplete="off"><label>Capital ₹<input id="cap" type="number" min="1000" step="1000"></label><label>Risk per trade %<input id="rp" type="number" min="0.1" max="5" step="0.1"></label><span id="riskAmt" class="num" style="padding-bottom:12px"></span></form>
     </div>
     <div class="pgrid" id="pgrid"></div>
@@ -637,10 +637,16 @@ function renderChart(){
   A.liq.forEach(q=>h+=kv(q.type==='buy'?'Buy-side liquidity':'Sell-side liquidity',f2(q.p)));
   if(!A.res.length&&!A.sup.length)h+=kv('Levels','not enough swings');$('#kLevels').innerHTML=h;
   $('#kScore').innerHTML=r.parts.map(p=>kv(p[0],(p[1]>0?'+':'')+p[1],p[1]>0?'up':p[1]<0?'dn':'')).join('')+kv('Total','<b>'+(r.score>0?'+':'')+r.score+'</b>');
-  const longP=isBM?[]:makePlans(r,S.cap,S.rp,'L');const plans=isBM?[]:(side==='S'?makePlans(r,S.cap,S.rp,'S'):longP);curPlans=plans;renderHold(s.sym,r,longP);renderPlans(plans);
+  const longP=isBM?[]:makePlans(r,S.cap,S.rp,'L');
+  const useC=pbase==='chart'&&curTF!=='D'&&!!a;const base=useC?a:r;
+  let plans=isBM?[]:(useC?makePlans(base,S.cap,S.rp,side):(side==='S'?makePlans(r,S.cap,S.rp,'S'):longP));
+  plans.forEach(p=>{p.tf=useC?curTF:'D';p.dailyAgainst=useC&&!p.none&&((p.side==='L'&&r.score<=-20)||(p.side==='S'&&r.score>=20))});
+  if(useC){let best=null;plans.forEach(p=>{p.best=false});const ok=plans.filter(p=>!p.none&&p.rr>=1.5&&!p.dailyAgainst),pool=ok.some(p=>!p.against)?ok.filter(p=>!p.against):ok;pool.forEach(p=>{if(!best||p.rr>best.rr)best=p});if(best)best.best=true}
+  curPlans=plans;renderHold(s.sym,r,longP);renderPlans(plans,useC?curTF:'D',r);
   requestAnimationFrame(drawOv);
 }
-let curPlans=[],side=LS.get('zs-side','L')==='S'?'S':'L';
+let curPlans=[],side=LS.get('zs-side','L')==='S'?'S':'L',pbase=LS.get('zs-pbase','chart')==='D'?'D':'chart';
+$('#pbase').value=pbase;$('#pbase').addEventListener('change',e=>{pbase=e.target.value==='D'?'D':'chart';LS.set('zs-pbase',pbase);renderChart()});
 $('#sidesel').addEventListener('click',e=>{const b=e.target.closest('[data-side]');if(!b)return;side=b.dataset.side;LS.set('zs-side',side);renderChart()});
 function renderHold(sym,r,plans){
   const hd=hold[sym];$('#hQty').value=hd?hd.qty:'';$('#hAvg').value=hd?hd.avg:'';
@@ -656,21 +662,22 @@ function renderHold(sym,r,plans){
   const big=val/S.cap>0.25,deep=r.score<=-20;
   $('#holdNote').textContent=(big?'This holding is over 25% of your capital: consider trimming. ':'')+(deep?'Trend is down: don’t average down; respect the stop. ':'')+(hd.avg>(ov[0]||Infinity)?'Your average sits above the first resistance, so plan exits at levels, not at break-even.':'');
 }
-function renderPlans(plans){
+function renderPlans(plans,ptf,r){ptf=ptf||'D';const tfl=ptf==='D'?'daily':ptf==='W'?'weekly':ptf;
   $('#cap').value=S.cap;$('#rp').value=S.rp;$('#riskAmt').textContent='Risk per trade '+inr(S.cap*S.rp/100);
-  const SH=side==='S';$('#ptitle').textContent=SH?'Trade plans (short)':'Trade plans (long)';[...$('#sidesel').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.side===side)));
-  $('#pnote').textContent=SH?'Swing shorts need F&O: sell the stock future or buy a put, and only F&O stocks qualify. A short in the cash market must be closed the same day or it goes to auction with a penalty. Futures trade in fixed lots, so round the quantity to whole lots. When the daily trend is up, rally and sweep shorts use half size. Shorts can lose more than planned on a gap up.':'Quantity = risk amount ÷ (entry − stop). When the daily trend is down, pullback and sweep plans use half size. Plans are worked out from the daily chart.';
+  const SH=side==='S';$('#ptitle').textContent=(SH?'Trade plans (short)':'Trade plans (long)')+' · '+tfl;[...$('#sidesel').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.side===side)));
+  $('#pnote').textContent=SH?'Swing shorts need F&O: sell the stock future or buy a put, and only F&O stocks qualify. A short in the cash market must be closed the same day or it goes to auction with a penalty. Futures trade in fixed lots, so round the quantity to whole lots. When the daily trend is up, rally and sweep shorts use half size. Shorts can lose more than planned on a gap up.':'Quantity = risk amount ÷ (entry − stop). When the trend is down, pullback and sweep plans use half size.';
+  if(ptf!=='D'&&ptf!=='W')$('#pnote').textContent+=' These plans are built from the '+ptf+' chart: levels sit closer together, so stops are tighter and moves smaller. Use them for intraday trades or to time a swing entry. For intraday (MIS) positions, your broker squares off before the close, usually around 15:15–15:20.';
   $('#pgrid').innerHTML=plans.length?plans.map((p,i)=>{if(p.none)return '<div class="plan"><h4>'+esc(p.name)+'</h4><p class="trig mute">No suitable level on this chart.</p></div>';
     return '<div class="plan'+(p.best?' best':'')+'"><h4>'+esc(p.name)+(p.best?'<span>Best reward:risk</span>':'')+'</h4><p class="trig">'+esc(p.trig)+'</p><dl class="kv">'+
       kv('Entry',f2(p.entry))+kv('Stop (close)',f2(p.stop)+' <span class="mute">('+pct((p.stop/p.entry-1)*100)+')</span>','dn')+
       kv(p.meas?'Target 1 (2R)':'Target 1',f2(p.t1)+' <span class="mute">('+pct((p.t1/p.entry-1)*100)+')</span>','up')+kv(p.meas?'Target 2 (3R)':'Target 2',f2(p.t2)+' <span class="mute">('+pct((p.t2/p.entry-1)*100)+')</span>','up')+
       kv('Reward : risk',p.rr.toFixed(1)+' / '+p.rr2.toFixed(1)+' : 1',p.rr>=2?'up':p.rr<1.5?'dn':'')+kv('Quantity',p.qty.toLocaleString('en-IN')+(p.half?' <span class="mute">(half size)</span>':''))+
       kv('Risk if stopped',inr(p.risk))+kv(p.side==='S'?'Position value':'Capital needed',inr(p.need))+'</dl>'+
-      (p.against?'<p class="warn">Against the daily trend ('+(p.side==='S'?'up':'down')+'): lower odds'+(p.half?'':', consider a smaller size')+'.</p>':'')+(p.rr<1.5?'<p class="warn">Reward is small for the risk: skip unless the setup is exceptional.</p>':'')+(p.capped?'<p class="warn">Capped by your capital.</p>':'')+
+      (p.dailyAgainst?'<p class="warn">Against the daily trend (daily score '+(r&&r.score>0?'+':'')+(r?r.score:'')+'): intraday trades against the bigger trend fail more often.</p>':'')+(p.against?'<p class="warn">Against the '+tfl+' trend ('+(p.side==='S'?'up':'down')+'): lower odds'+(p.half?'':', consider a smaller size')+'.</p>':'')+(p.rr<1.5?'<p class="warn">Reward is small for the risk: skip unless the setup is exceptional.</p>':'')+(p.capped?'<p class="warn">Capped by your capital.</p>':'')+
       '<button type="button" data-plan="'+i+'"'+(p.qty<1?' disabled':'')+'>Log this trade</button></div>'}).join(''):'<p class="mute">Plans are for stocks, not the index.</p>';
 }
 $('#pgrid').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;const p=curPlans[+b.dataset.plan];if(!p)return;
-  $('#jDate').value=ymd(new Date());$('#jSide').value=p.side||'L';$('#jSym').value=sel;$('#jQty').value=p.qty;$('#jEntry').value=p.entry.toFixed(2);$('#jStop').value=p.stop.toFixed(2);$('#jTgt').value=p.t1.toFixed(2);$('#jExit').value='';$('#jNote').value=p.name+' plan';
+  $('#jDate').value=ymd(new Date());$('#jSide').value=p.side||'L';$('#jSym').value=sel;$('#jQty').value=p.qty;$('#jEntry').value=p.entry.toFixed(2);$('#jStop').value=p.stop.toFixed(2);$('#jTgt').value=p.t1.toFixed(2);$('#jExit').value='';$('#jNote').value=p.name+' plan ('+(p.tf==='D'?'daily':p.tf)+')';
   $('#journal').scrollIntoView({behavior:'smooth',block:'start'});$('#jmsg').textContent='Form filled from the '+p.name+' plan: check it, then press Add trade.'});
 $('#cfg').addEventListener('change',()=>{const c=+$('#cap').value,r=+$('#rp').value;if(c>0)S.cap=c;if(r>0&&r<=10)S.rp=r;LS.set('zs-set',S);renderBoard();renderChart()});
 $('#cfg').addEventListener('submit',e=>e.preventDefault());
