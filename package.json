@@ -1,0 +1,7 @@
+{
+  "name": "zonescope",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Private swing-trading desk: order blocks, levels and plans for NSE stocks",
+  "engines": { "node": ">=18" }
+}
