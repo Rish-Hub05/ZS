@@ -41,8 +41,27 @@ The server checks your password before it sends the page, so nobody without the 
 - Never put passwords or API keys in any file. They go only in Vercel's environment variables.
 - Don't share the URL. Live exchange data from Angel One is for your personal use.
 
-## Next: live Angel One data
+## Live Angel One data
 
-The live data routes will go in `api/` and start with `if (!requireAuth(req, res)) return;`, so they are locked behind the same login. They will read these environment variables, which you add in Vercel yourself:
+Add these four environment variables in Vercel (Settings, then Environment Variables), then redeploy:
 
-`ANGEL_API_KEY`, `ANGEL_CLIENT_ID`, `ANGEL_PIN`, `ANGEL_TOTP_SECRET`
+| Key | Value |
+|---|---|
+| `ANGEL_API_KEY` | API key from your SmartAPI app |
+| `ANGEL_CLIENT_ID` | Your Angel One client ID |
+| `ANGEL_PIN` | Your Angel One login PIN |
+| `ANGEL_TOTP_SECRET` | The text key shown under the TOTP QR code |
+
+**Check it works:** after logging in, open `/api/status`. You should see `"ok": true`. If not, it names the missing variable or Angel One's error.
+
+**What the routes do** (all need your login and are read-only, never placing orders):
+
+| Route | Returns |
+|---|---|
+| `/api/candles?sym=SUZLON&tf=15m` | Candles for `1m 3m 5m 15m 30m 1h 75m 1D` (75m is built from 15m, 5 per session) |
+| `/api/quotes?syms=SUZLON,AGL,NIFTY` | Live price, day high/low/open, previous close, volume |
+| `/api/status` | Whether the variables are set and the Angel One login works |
+
+**In the page:** the board's Live panel holds your watchlist (add or remove NSE symbols; `NIFTY` is the Nifty 50 benchmark). Daily candles load for every symbol when you open the page. Prices refresh every 30 seconds from 09:15 to 15:30 IST on weekdays. Pick any timeframe in the chart's menu; on intraday charts the daily order blocks are drawn as dashed bands so you can time entries inside them.
+
+**Limits:** one Angel One login is reused while Vercel keeps the server warm, and candles are cached for 15 to 120 seconds to stay inside Angel One's request limits. Your Vercel server's IP changes, which is fine for data; placing orders by API would need a static IP.
