@@ -150,7 +150,7 @@ button.primary{background:var(--cob);color:#fff;border-color:var(--cob);font-wei
 .mtf .u{color:var(--up)}.mtf .d{color:var(--dn)}
 </style>
 <nav class="tabs" aria-label="Sections"><div class="wrapw" id="tabs">
-<a href="#desk" data-tab="desk">Desk</a><a href="#scanner" data-tab="scanner">Scanner</a><a href="#portfolio" data-tab="portfolio">Portfolio</a><a href="#alerts" data-tab="alerts">Alerts</a><a href="#journal" data-tab="journal">Journal</a><a href="#setup" data-tab="setup">Setup</a><a href="#help" data-tab="help">Help</a>
+<a href="#desk" data-tab="desk">Desk</a><a href="#ideas" data-tab="ideas">Ideas</a><a href="#scanner" data-tab="scanner">Scanner</a><a href="#portfolio" data-tab="portfolio">Portfolio</a><a href="#alerts" data-tab="alerts">Alerts</a><a href="#journal" data-tab="journal">Journal</a><a href="#setup" data-tab="setup">Setup</a><a href="#help" data-tab="help">Help</a>
 </div></nav>
 <main class="band view" data-view="desk"><div class="wrapw desk">
 <section class="board panel" aria-label="Stock board">
@@ -295,6 +295,32 @@ textarea{font:inherit;font-size:15px;width:100%;border:1px solid var(--line);bor
 .sheet ul{margin:0;padding-left:1.1em;font-size:14px}
 .sheet li{margin-bottom:4px}
 </style>
+<style>
+.regime{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:14px}
+.regime div{background:var(--pale);border-radius:10px;padding:10px 14px}
+.regime b{display:block;font:600 20px "Space Grotesk",sans-serif}
+.regime span{font-size:13px;color:var(--mute)}
+.igrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(19em,1fr));margin-top:12px}
+.icard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.icard.gA{box-shadow:inset 4px 0 0 var(--up)}.icard.gB{box-shadow:inset 4px 0 0 var(--cob)}.icard.gC{box-shadow:inset 4px 0 0 var(--line)}
+.ih{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ih b{font:600 22px "Space Grotesk",sans-serif}
+.gb{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;color:#fff;background:var(--mute);white-space:nowrap}
+.gb.A{background:var(--up)}.gb.B{background:var(--cob)}
+.why{margin:0;padding-left:1.1em;font-size:14px}
+.why li{margin-bottom:2px}
+.icard .row{margin-top:auto}
+.icard .row button{min-height:38px;font-size:13px;padding:0 10px;flex:1 1 auto}
+</style>
+<section class="band view" data-view="ideas" aria-label="Ideas" hidden><div class="wrapw">
+  <div class="vh"><div><h2>Ideas</h2><p class="mute" style="margin:6px 0 0;max-width:70ch" id="idSub">Ranked setups from the order-block rules across the F&amp;O list and your watchlist. Swing ideas are long only. Intraday ideas are long and short.</p></div>
+    <div class="row"><button type="button" id="idSwingRun">Build swing ideas now</button><button type="button" id="idIntraRun">Refresh intraday ideas</button></div></div>
+  <div class="regime" id="idRegime"></div>
+  <div class="chips" id="idTabs"><button type="button" data-it="swing" aria-pressed="true">Swing (long)</button><button type="button" data-it="intraday" aria-pressed="false">Intraday (long &amp; short)</button><button type="button" data-it="track" aria-pressed="false">Track record</button></div>
+  <p class="note" id="idMeta"></p><div class="prog" id="idProgW" hidden><i id="idProg"></i></div>
+  <div id="idCards"></div>
+  <p class="note">Ideas come from fixed rules, not predictions or advice. Grade A means everything lines up, B has one weak point, C is for watching. Always run the trade ticket checklist before entering.</p>
+</div></section>
 <section class="band view" data-view="scanner" aria-label="Scanner" hidden><div class="wrapw">
   <div class="vh"><div><h2>Scanner</h2><p class="mute" style="margin:6px 0 0">Finds setups across many stocks with the same rules as the Desk. Requests are paced so Angel One is never flooded.</p></div></div>
   <div class="scgrid">
@@ -398,7 +424,8 @@ textarea{font:inherit;font-size:15px;width:100%;border:1px solid var(--line);bor
     <div>
       <h2>Daily routine</h2>
       <ol>
-        <li><b>Evening:</b> open <b>Scanner</b>, run it, and add the best setups to your watchlist with "+ Watch".</li>
+        <li><b>Evening (after 16:30):</b> open <b>Ideas → Swing</b>. Open a ticket for the A and B ideas and set alerts. Use <b>Scanner</b> for your own lists.</li>
+        <li><b>Morning (after 09:45):</b> open <b>Ideas → Intraday</b> for long and short setups. These are valid until 14:45.</li>
         <li>On the <b>Desk</b>, open each setup's <b>Trade ticket</b>. Check the checklist, then press "Set alerts".</li>
         <li><b>Portfolio:</b> press "Stop alerts for all holdings" once, so you hear about any holding breaking down.</li>
         <li><b>Market hours:</b> when an alert fires (Telegram or on screen), open the stock, confirm on the 15m chart, press <b>Copy order</b> and place the limit order in your broker app.</li>
@@ -578,7 +605,8 @@ function symFrom(name){
   return b.toUpperCase().replace(/[^A-Z0-9&-]/g,'').slice(0,20)||'STOCK';
 }
 
-/* ---------- analysis ---------- */
+/*ENGINE-START*/
+/* ---------- analysis (shared with the server: keep it free of page code) ---------- */
 function ema(a,n){const k=2/(n+1);const o=[];a.forEach((x,i)=>o.push(i?x*k+o[i-1]*(1-k):x));return o}
 const ret=(R,k)=>R.length>k?(R[R.length-1].c/R[R.length-1-k].c-1)*100:null;
 function weekly(R){const m=new Map();R.forEach(r=>{const [y,mo,d]=r.t.split('-').map(Number);const dt=new Date(y,mo-1,d);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=ymd(dt);const w=m.get(k);
@@ -647,10 +675,11 @@ function makePlans(a,cap,rp,side,prod){const MIS=prod==='MIS',lev=MIS?Math.max(1
   const over=e=>[...a.res.map(x=>x.p),...a.bearA.map(z=>z.bot),...a.liq.filter(q=>q.type==='buy').map(q=>q.p),...a.lv.map(x=>x.p)].filter(p=>p>e*1.005).sort((x,y)=>x-y);
   const under=e=>[...a.sup.map(x=>x.p),...a.bullA.map(z=>z.top),...a.liq.filter(q=>q.type==='sell').map(q=>q.p),...a.lv.map(x=>x.p)].filter(p=>p<e*0.995&&p>0).sort((x,y)=>y-x);
   const mk=(key,name,trig,entry,stop,half)=>{
-    const rk=SH?stop-entry:entry-stop;
+    let rk=SH?stop-entry:entry-stop;
     if(!(rk>0)||!isFinite(entry)||!isFinite(stop))return {key,name,none:true};
+    if(rk<0.75*A){rk=0.75*A;stop=SH?entry+rk:entry-rk}  // never closer than 0.75 ATR: normal noise would hit it
     const d=SH?-1:1,tg=SH?under(entry):over(entry),meas=!tg.length,t1=meas?entry+d*2*rk:tg[0];
-    const t2=meas?entry+d*3*rk:(tg.find(p=>SH?p<t1*0.99:p>t1*1.01)??(SH?Math.max(0,Math.min(t1,entry-3*rk)):Math.max(t1,entry+3*rk)));
+    const t2=meas?entry+d*3*rk:(tg.find(p=>SH?p<t1*0.99:p>t1*1.01)??(SH?Math.max(0,Math.min(t1-(entry-t1)*0.5,entry-3*rk)):Math.max(t1+(t1-entry)*0.5,entry+3*rk)));
     let qty=Math.floor(risk/rk);if(half)qty=Math.floor(qty/2);let capped=false;if(qty*entry>cap*lev){qty=Math.floor(cap*lev/entry);capped=true}
     return {key,name,side:SH?'S':'L',against:SH?upT:down,trig,entry,stop,t1,t2,meas,rr:Math.abs(t1-entry)/rk,rr2:Math.abs(t2-entry)/rk,qty,risk:qty*rk,need:qty*entry,half,capped,prod:MIS?'MIS':'CNC',lev,margin:qty*entry/lev};
   };
@@ -694,6 +723,7 @@ function flags(a,R){
   return f;
 }
 
+/*ENGINE-END*/
 /* ---------- state ---------- */
 let stocks=LS.get('zs-stocks',null),isDemo=false;
 if(!Array.isArray(stocks)||!stocks.length){stocks=demo();isDemo=true}
@@ -1155,12 +1185,57 @@ async function checkStatus(){if(!SRV)return;$('#stConn').innerHTML=kv('Checking'
 $('#stCheck').addEventListener('click',checkStatus);
 $('#stPass').addEventListener('click',()=>showLock('change'));
 
+/* ---------- ideas ---------- */
+let ideasData=null,idTab=['swing','intraday','track'].includes(LS.get('zs-idtab','swing'))?LS.get('zs-idtab','swing'):'swing',idBusy=false,curIdeas=[];
+const tstr=ms=>ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+async function loadIdeas(){if(!SRV){$('#idCards').innerHTML='<p class="mute">Ideas need the web version with Angel One and Upstash storage, because they scan about 200 stocks on the server.</p>';$('#idSwingRun').hidden=true;$('#idIntraRun').hidden=true;$('#idRegime').innerHTML='';return}
+  try{ideasData=await api('/api/ideas')}catch(e){$('#idMeta').textContent='Could not load ideas: '+e.message}renderIdeas()}
+function ideaQty(i){const rk=Math.abs(i.entry-i.stop);if(!(rk>0))return 0;let q=Math.floor(S.cap*S.rp/100/rk);const capT=i.type==='intraday'?S.cap*S.lev:S.cap;if(q*i.entry>capT)q=Math.floor(capT/i.entry);return q}
+function renderIdeas(){[...$('#idTabs').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.it===idTab)));const d=ideasData;
+  if(d&&d.storage===false){$('#idRegime').innerHTML='';$('#idMeta').textContent='';$('#idCards').innerHTML='<div class="sheet"><h3>One step left: add Upstash storage</h3><p class="note">Ideas are built on the server and saved there, so they need the free Upstash Redis add-on. See Help, or the README, for the 2-minute setup. Then press "Build swing ideas now".</p></div>';return}
+  const rg=(d&&((idTab==='intraday'&&d.intraday&&d.intraday.regime)||(d.swing&&d.swing.regime)))||null;
+  $('#idRegime').innerHTML=rg?[['Market mood',rg.mode,rg.mode==='Risk-on'?'up':rg.mode==='Risk-off'?'dn':''],['Nifty trend',rg.nifty+(rg.niftyRet20!=null?' ('+pct(rg.niftyRet20)+', 20 days)':''),rg.nifty==='Up'?'up':rg.nifty==='Down'?'dn':''],['Breadth',rg.breadth!=null?rg.breadth+'% above 50-day EMA':'—',rg.breadth>=50?'up':rg.breadth<40?'dn':'']].map(x=>'<div><b class="'+x[2]+'">'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join(''):'';
+  const box=$('#idCards');
+  if(idTab==='track'){const st=(d&&d.stats)||[],rec=(d&&d.recent)||[],op=(d&&d.open)||[];
+    $('#idMeta').textContent='Every A and B idea is followed automatically: a win means Target 1 was hit before the stop; intraday trades still open at the close are counted at the closing price. Ideas that never reached their entry are left out.';
+    box.innerHTML='<div class="scroll"><table><thead><tr><th>Type</th><th>Grade</th><th class="r">Trades</th><th class="r">Wins</th><th class="r">Losses</th><th class="r">Win rate</th><th class="r">Avg R</th></tr></thead><tbody>'+(st.map(o=>'<tr><td>'+esc(o.type)+'</td><td>'+esc(o.grade)+'</td><td class="r num">'+o.n+'</td><td class="r num">'+o.wins+'</td><td class="r num">'+o.losses+'</td><td class="r num">'+o.winRate+'%</td><td class="r num '+(o.avgR>=0?'up':'dn')+'">'+(o.avgR>=0?'+':'')+o.avgR+'</td></tr>').join('')||'<tr><td colspan="7" class="mute">No finished trades yet. Results build up over the coming days.</td></tr>')+'</tbody></table></div>'+
+      '<h3 style="font-size:18px;margin:18px 0 6px">Recent results</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Stock</th><th>Type</th><th>Setup</th><th>Grade</th><th>Result</th><th class="r">R</th></tr></thead><tbody>'+(rec.map(t=>'<tr><td class="num">'+esc(t.date)+'</td><td><b>'+esc(t.sym)+'</b>'+(t.side==='S'?' <span class="tag dn">Short</span>':'')+'</td><td>'+esc(t.type)+'</td><td>'+esc(t.setup)+'</td><td>'+esc(t.grade)+'</td><td><span class="tag '+(t.result==='win'?'up':t.result==='loss'?'dn':'mute')+'">'+esc(t.result)+'</span></td><td class="r num">'+(t.R!=null?(t.R>0?'+':'')+t.R:'—')+'</td></tr>').join('')||'<tr><td colspan="7" class="mute">Nothing finished yet.</td></tr>')+'</tbody></table></div>'+
+      '<p class="note">Being followed now: '+(op.length?op.map(t=>esc(t.sym)+' ('+esc(t.type)+', '+esc(t.status)+')').join(', '):'none')+'</p>';return}
+  const src=d&&d[idTab];curIdeas=(src&&src.ideas)||[];
+  const late=idTab==='intraday'&&istNow().min>14*60+45;
+  $('#idMeta').textContent=src?(idTab==='swing'?'Built '+tstr(src.at)+' from '+src.scanned+' stocks'+(src.errors?' ('+src.errors+' could not load)':'')+'. Valid for the next session.':'Built '+tstr(src.at)+' from a shortlist of '+src.checked+' stocks (15m charts).'+(late?' It is after 14:45, so take no new intraday entries.':' Valid until 14:45 today.'))+(d.scan&&!d.scan.done&&d.scan.date?' Swing scan in progress: '+d.scan.scanned+' of '+d.scan.count+'.':''):(idTab==='swing'?'No swing ideas yet. They build automatically after 15:40 once the scheduler is set up, or press "Build swing ideas now".':'No intraday ideas yet. They build between 09:45 and 14:45 from the evening shortlist.');
+  box.innerHTML='<div class="igrid">'+(curIdeas.map((i,k)=>{const q=ideaQty(i),rk=Math.abs(i.entry-i.stop),MIS=i.type==='intraday';
+    return '<div class="icard g'+esc(i.grade)+'"><div class="ih"><b>'+esc(i.sym)+'</b><span class="gb '+esc(i.grade)+'">'+esc(i.grade)+' · '+i.score+'</span></div>'+
+      '<div class="mute" style="font-size:14px">'+(i.side==='S'?'<span class="dn">Short</span>':'<span class="up">Long</span>')+' · '+esc(i.setup)+' · '+(MIS?'intraday':'swing')+(i.fno?' · F&amp;O lot '+i.lot:'')+'</div>'+
+      '<ul class="why">'+i.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+
+      '<dl class="kv">'+kv('Entry',f2(i.entry))+kv('Stop',f2(i.stop)+' <span class="mute">('+pct((i.stop/i.entry-1)*100)+')</span>','dn')+kv('Target 1',f2(i.t1)+' <span class="mute">('+pct((i.t1/i.entry-1)*100)+')</span>','up')+kv('Target 2',f2(i.t2),'up')+kv('Reward : risk',(+i.rr).toFixed(1)+' : 1')+kv('Quantity for your risk',q.toLocaleString('en-IN')+' <span class="mute">(risk '+inr(q*rk)+')</span>')+kv(MIS?'Margin at '+S.lev+'×':'Capital needed',inr(MIS?q*i.entry/S.lev:q*i.entry))+'</dl>'+
+      (i.trig?'<p class="note" style="margin:0">'+esc(i.trig)+'</p>':'')+
+      '<div class="row"><button type="button" class="primary" data-ia="ticket" data-i="'+k+'">Trade ticket</button><button type="button" data-ia="view" data-i="'+k+'">View</button><button type="button" data-ia="alert" data-i="'+k+'">Alert at entry</button>'+(wl.includes(i.sym)?'':'<button type="button" data-ia="watch" data-i="'+k+'">+ Watch</button>')+'</div></div>'}).join('')||'<p class="mute">No ideas passed the filters this time. On some days that’s the right answer.</p>')+'</div>'}
+$('#idTabs').addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(!b)return;idTab=b.dataset.it;LS.set('zs-idtab',idTab);renderIdeas()});
+async function ensureStock(sym,token){if(token)setTok(sym,token);if(!stocks.some(s=>s.sym===sym)){if(isDemo){stocks=[];isDemo=false}await loadDaily(sym);save();recompute()}}
+$('#idCards').addEventListener('click',async e=>{const b=e.target.closest('[data-ia]');if(!b)return;const i=curIdeas[+b.dataset.i];if(!i)return;const act=b.dataset.ia;b.disabled=true;
+  try{await ensureStock(i.sym,i.token);
+    if(act==='watch'){if(!wl.includes(i.sym)){wl.push(i.sym);LS.set('zs-wl',wl);renderWL()}renderAll();renderIdeas();toast(i.sym+' added to your watchlist.','up');refreshQuotes();return}
+    if(act==='alert'){const last=lastPx(i.sym)??i.last,cond=i.entry>last?'above':'below';const n=await alAdd([{sym:i.sym,cond,price:i.entry,note:'Idea: '+i.setup+' ('+i.grade+')'}]);toast(n?'Alert set: '+i.sym+' '+cond+' '+f2(i.entry):'That alert already exists.','up');return}
+    sel=i.sym;LS.set('zs-sel',sel);const MIS=i.type==='intraday';pmode=MIS?'MIS':'CNC';LS.set('zs-prod',pmode);side=i.side;LS.set('zs-side',side);$('#tf').value=MIS?'15m':'D';
+    if(act==='view'){location.hash='#desk';renderAll()}
+    if(act==='ticket'){renderAll();openTicket({name:i.setup+' idea',side:i.side,prod:MIS?'MIS':'CNC',entry:i.entry,stop:i.stop,t1:i.t1,tf:MIS?'15m':'D',qty:ideaQty(i)})}}
+  catch(err){toast(i.sym+': '+err.message,'dn')}finally{b.disabled=false}});
+async function buildSwing(){if(idBusy)return;idBusy=true;$('#idSwingRun').disabled=true;$('#idProgW').hidden=false;let r,first=true;
+  try{do{r=await apiSend('POST','/api/ideas',{action:'step',job:'swing',restart:first});first=false;if(r.ok===false)throw new Error(r.error||'failed');$('#idProg').style.width=((r.progress||0)*100)+'%';$('#idMeta').textContent=r.skipped||('Scanning '+(r.scanned||0)+' of '+(r.count||'…')+' stocks. About '+Math.max(1,Math.ceil(((r.count||200)-(r.scanned||0))*0.75/60))+' min left (paced for Angel One).')}while(!r.done&&!r.skipped);toast('Swing ideas are ready.','up')}
+  catch(e){toast(e.message,'dn')}idBusy=false;$('#idSwingRun').disabled=false;$('#idProgW').hidden=true;idTab='swing';await loadIdeas()}
+$('#idSwingRun').addEventListener('click',buildSwing);
+$('#idIntraRun').addEventListener('click',async()=>{if(idBusy)return;idBusy=true;$('#idIntraRun').disabled=true;$('#idMeta').textContent='Checking the shortlist on 15m charts…';
+  try{const r=await apiSend('POST','/api/ideas',{action:'step',job:'intraday'});if(r.ok===false)throw new Error(r.error);toast((r.ideas||0)+' intraday idea'+(r.ideas===1?'':'s')+' found.','up')}catch(e){toast(e.message,'dn')}
+  idBusy=false;$('#idIntraRun').disabled=false;idTab='intraday';await loadIdeas()});
+setInterval(()=>{if(SRV&&!document.hidden&&!$('[data-view=ideas]').hidden&&!idBusy)loadIdeas()},300000);
+
 /* ---------- navigation ---------- */
-const VIEWS=['desk','scanner','portfolio','alerts','journal','setup','help'];
+const VIEWS=['desk','ideas','scanner','portfolio','alerts','journal','setup','help'];
 function showView(){let v=(location.hash||'#desk').slice(1);if(!VIEWS.includes(v))v='desk';
   document.querySelectorAll('.view').forEach(e=>{e.hidden=e.dataset.view!==v});
   document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.tab===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(v==='desk')setTimeout(drawOv,60);if(v==='portfolio')renderPortfolio();if(v==='alerts')renderAlerts();if(v==='setup'){renderSetup();if(SRV&&!stat)checkStatus()}if(v==='scanner')renderScan();if(v==='journal')renderJ();
+  if(v==='desk')setTimeout(drawOv,60);if(v==='ideas')loadIdeas();if(v==='portfolio')renderPortfolio();if(v==='alerts')renderAlerts();if(v==='setup'){renderSetup();if(SRV&&!stat)checkStatus()}if(v==='scanner')renderScan();if(v==='journal')renderJ();
   window.scrollTo(0,0)}
 addEventListener('hashchange',showView);
 if(SRV)setTimeout(checkStatus,4000);

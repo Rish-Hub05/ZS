@@ -66,19 +66,33 @@ Check it in the site's **Setup** tab. "Angel One login: working" means you're do
 3. In a browser, open `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` and find `"chat":{"id": 123456789`. That number is your **chat ID**.
 4. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in Vercel and redeploy. Then press **Send test to Telegram** in the Alerts tab.
 
-### 3. Scheduler (checks alerts every 5 minutes, even with the page closed)
-1. Make a secret key: in PowerShell run `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')` and add it in Vercel as `ZS_CRON_KEY`. Redeploy.
-2. On **cron-job.org** (free), create a job:
-   - URL: `https://zs-ten-sepia.vercel.app/api/cron?key=YOUR_ZS_CRON_KEY`
-   - Schedule: every 5 minutes, Monday to Friday, 09:00 to 15:45 (time zone Asia/Kolkata).
-3. The job runs only during market hours, makes **one** quotes call for all alert symbols, and messages you on Telegram when an alert is crossed. Each alert fires once; re-arm it in the Alerts tab.
+### 3. Scheduler: three jobs on cron-job.org
+1. Make a secret key in PowerShell: `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')`. Add it in Vercel as `ZS_CRON_KEY` and redeploy.
+2. Sign up at **cron-job.org** (free) and create these three jobs. For each: Common tab → URL; Schedule → Custom; time zone **Asia/Kolkata**; days **Mon–Fri**.
 
-Keep the cron URL private: the key in it is what lets the scheduler in.
+| Job title | URL | When |
+|---|---|---|
+| ZS alerts | `https://zs-ten-sepia.vercel.app/api/cron?key=YOUR_KEY` | Every 5 min, hours 9–15 (it stops itself outside 09:15–15:35) |
+| ZS intraday ideas | `https://zs-ten-sepia.vercel.app/api/cron?key=YOUR_KEY&job=intraday` | Every 15 min, hours 9–14 (it works only 09:45–14:45) |
+| ZS swing ideas | `https://zs-ten-sepia.vercel.app/api/cron?key=YOUR_KEY&job=swing` | Every 5 min, hours 15–16 (it works only after 15:40, in batches, and stops when finished) |
+
+3. In each job's Advanced tab, set the request timeout to the maximum (30 s on the free plan is fine: the server finishes its batch even if cron-job.org stops waiting).
+4. Use "Test run" on the swing job after 15:40 and check the result says `"ok": true`.
+
+Keep these URLs private: the key in them is what lets the scheduler in.
+
+## Ideas tab
+- **Swing (long only):** after the close, the server scans every F&O stock plus your watchlist, about 200 names, in batches of about 40 (about 200 candle requests a day, well inside Angel One's limits). Each idea is graded A/B/C from: daily and weekly trend, order-block quality (freshness, strength of the move away, volume, size), confluence (gap, support, round number, 200-day EMA), reward:risk, strength against Nifty and this stock's past order-block results. News gaps and a bear OB just overhead count against it. When the market is risk-off (Nifty below its 50-day EMA, or fewer than 40% of stocks above theirs), only A ideas are shown.
+- **Intraday (long and short):** from the evening's shortlist (the 20 strongest and 15 weakest liquid F&O stocks), the server checks 15m charts from 09:45: VWAP side, the 09:15–09:45 opening range, 15m order blocks, CPR, opening volume and gap size. Stops are at least 1 ATR (15m). No new entries after 14:45.
+- **Track record:** every A and B idea is followed: a win means Target 1 was hit before the stop. It shows the real win rate and average R per type and grade, so you can see what works.
+- **Telegram:** with the bot set up, you get the top 5 swing ideas after the scan and the top 5 intraday ideas around 09:45.
+- **Without the scheduler:** press "Build swing ideas now" or "Refresh intraday ideas" in the tab.
 
 ## What each tab does
 
 | Tab | Use it for |
 |---|---|
+| Ideas | Ranked swing (long) and intraday (long and short) setups with reasons, grades and a track record |
 | Desk | Watchlist, chart in any timeframe, zones, levels, your position, trade plans (long/short, delivery/intraday) |
 | Scanner | Find setups across many symbols (paced for Angel One), then View or + Watch |
 | Portfolio | Value, P&L, the loss if every stop hits, concentration, Angel One holdings import, stop alerts for all holdings |
@@ -97,4 +111,4 @@ Every plan has **Trade ticket**: entry, stop, target, product (CNC or MIS), leve
 - Candles are cached for 15 to 120 s and symbol lookups for 24 h. The scanner fetches one stock at a time. Nothing refreshes while the tab is hidden or the market is closed.
 
 ## Vercel free-plan note
-The Hobby plan allows up to 12 server functions per deployment. This project uses 11 (`api/*.js`), so check with me before adding more.
+The Hobby plan allows up to 12 server functions per deployment. This project now uses all 12 (`api/*.js`), so new features must share an existing one.

@@ -1,5 +1,7 @@
-// Called every 5 minutes by a free scheduler (cron-job.org) with your secret key:
-//   https://YOUR-SITE.vercel.app/api/cron?key=YOUR_ZS_CRON_KEY
+// Called by a free scheduler (cron-job.org) with your secret key:
+//   .../api/cron?key=KEY               price alerts (every 5 min, 09:15-15:35)
+//   .../api/cron?key=KEY&job=swing     swing ideas scan, in batches (every 5 min, 15:45-17:00)
+//   .../api/cron?key=KEY&job=intraday  intraday ideas (every 15 min, 09:45-14:30)
 // It runs only during NSE hours (Mon-Fri 09:15-15:35 IST), makes ONE quotes call for all
 // alert symbols, and sends a Telegram message for each alert that is crossed.
 const crypto = require('crypto');
@@ -26,6 +28,14 @@ module.exports = async (req, res) => {
   const q = new URL(req.url, 'http://x').searchParams;
   const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!keyOk(q.get('key') || auth)) return send(res, 401, { error: 'bad key' });
+  const job = q.get('job') || 'alerts';
+  if (job === 'swing' || job === 'intraday') {
+    try {
+      const ideas = require('../lib/ideas');
+      const force = q.get('force') === '1';
+      return send(res, 200, job === 'swing' ? await ideas.stepSwing({ force }) : await ideas.stepIntraday({ force }));
+    } catch (e) { return send(res, 200, { ok: false, error: String(e.message || e) }); }
+  }
   if (!marketOpen() && q.get('force') !== '1') return send(res, 200, { ok: true, skipped: 'market closed' });
   if (!store.enabled()) return send(res, 200, { ok: false, error: 'storage not set up' });
   try {
