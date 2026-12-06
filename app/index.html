@@ -19,6 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+body.simple .adv{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
@@ -242,7 +243,7 @@ button.primary{background:var(--cob);color:#fff;border-color:var(--cob);font-wei
   <div class="plans">
     <div class="phead">
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><h3 id="ptitle">Trade plans (long)</h3><div class="chips" id="sidesel"><button type="button" data-side="L" aria-pressed="true">Long</button><button type="button" data-side="S" aria-pressed="false">Short</button></div><div class="chips" id="prodsel"><button type="button" data-prod="CNC" aria-pressed="true">Delivery</button><button type="button" data-prod="MIS" aria-pressed="false">Intraday (MIS)</button></div><select id="pbase" aria-label="Build plans from" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink);font-size:14px"><option value="chart">Plans from chart timeframe</option><option value="D">Plans always from daily</option></select></div>
-      <form class="cfg" id="cfg" autocomplete="off"><label>Capital ₹<input id="cap" type="number" min="1000" step="1000"></label><label>Risk per trade %<input id="rp" type="number" min="0.1" max="5" step="0.1"></label><span id="riskAmt" class="num" style="padding-bottom:12px"></span></form>
+      <form class="cfg" id="cfg" autocomplete="off"><label>Capital ₹<input id="cap" type="number" min="1000" step="1000"></label><label class="adv">Risk per trade %<input id="rp" type="number" min="0.1" max="5" step="0.1"></label><span id="riskAmt" class="num" style="padding-bottom:12px"></span></form>
     </div>
     <div class="pgrid" id="pgrid"></div>
     <p class="note" id="pnote"></p>
@@ -314,7 +315,7 @@ textarea{font:inherit;font-size:15px;width:100%;border:1px solid var(--line);bor
 </style>
 <section class="band view" data-view="ideas" aria-label="Ideas" hidden><div class="wrapw">
   <div class="vh"><div><h2>Ideas</h2><p class="mute" style="margin:6px 0 0;max-width:70ch" id="idSub">Ranked setups from the order-block rules across the F&amp;O list and your watchlist. Swing ideas are long only. Intraday ideas are long and short.</p></div>
-    <div class="row"><button type="button" id="idSwingRun">Build swing ideas now</button><button type="button" id="idIntraRun">Refresh intraday ideas</button></div></div>
+    <div class="row"><label class="mute" style="display:flex;align-items:center;gap:6px;font-size:14px">Capital ₹<input id="idCap" type="number" min="1000" step="1000" style="min-height:44px;width:9em;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)"></label><button type="button" id="idSwingRun">Build swing ideas now</button><button type="button" id="idIntraRun">Refresh intraday ideas</button></div></div>
   <div class="regime" id="idRegime"></div>
   <div class="chips" id="idTabs"><button type="button" data-it="swing" aria-pressed="true">Swing (long)</button><button type="button" data-it="intraday" aria-pressed="false">Intraday (long &amp; short)</button><button type="button" data-it="track" aria-pressed="false">Track record</button></div>
   <p class="note" id="idMeta"></p><div class="prog" id="idProgW" hidden><i id="idProg"></i></div>
@@ -366,11 +367,12 @@ textarea{font:inherit;font-size:15px;width:100%;border:1px solid var(--line);bor
 <section class="band view" data-view="setup" aria-label="Setup" hidden><div class="wrapw">
   <div class="vh"><h2>Setup</h2></div>
   <div class="setgrid">
-    <div class="sheet"><h3>Risk settings</h3>
+    <div class="sheet"><h3>Your capital</h3>
+      <label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input id="sSimple" type="checkbox" style="width:20px;min-height:20px;accent-color:var(--cob)"> Simple mode: I enter only my capital</label>
       <label>Capital ₹<input id="sCap" type="number" min="1000" step="1000"></label>
-      <label>Risk per trade %<input id="sRp" type="number" min="0.1" max="5" step="0.1"></label>
-      <label>Intraday leverage (×)<input id="sLev" type="number" min="1" max="10" step="0.5"></label>
-      <label>Daily loss limit for intraday (% of capital)<input id="sDl" type="number" min="0.5" max="10" step="0.5"></label>
+      <label class="adv">Risk per trade %<input id="sRp" type="number" min="0.1" max="5" step="0.1"></label>
+      <label class="adv">Intraday leverage (×)<input id="sLev" type="number" min="1" max="10" step="0.5"></label>
+      <label class="adv">Daily loss limit for intraday (% of capital)<input id="sDl" type="number" min="0.5" max="10" step="0.5"></label>
       <p class="note" id="sRiskTxt"></p></div>
     <div class="sheet"><h3>Connections</h3><dl class="kv" id="stConn"></dl><div class="row" style="margin-top:10px"><button type="button" id="stCheck">Check now</button></div></div>
     <div class="sheet"><h3>Sync across devices</h3><p class="note" id="stSync" style="margin-top:0"></p><div class="row" style="margin-top:10px"><button type="button" id="stSyncNow">Sync now</button></div></div>
@@ -728,7 +730,7 @@ function flags(a,R){
 let stocks=LS.get('zs-stocks',null),isDemo=false;
 if(!Array.isArray(stocks)||!stocks.length){stocks=demo();isDemo=true}
 let hold=LS.get('zs-hold',null);if(!hold||typeof hold!=='object')hold={};
-let S=LS.get('zs-set',null);if(!S||!(S.cap>0))S={cap:183215,rp:1};S.lev=S.lev>0?S.lev:5;S.dl=S.dl>0?S.dl:2;
+let S=LS.get('zs-set',null);if(!S||!(S.cap>0))S={cap:183215,rp:1};S.lev=S.lev>0?S.lev:5;S.dl=S.dl>0?S.dl:2;if(S.simple==null){S.simple=true;S.adv={rp:S.rp,lev:S.lev};S.rp=1;S.lev=1}
 let res={},flt='all',qtxt='';
 function recompute(){res={};const bm=stocks.find(s=>s.sym===BM);const br=bm?ret(bm.rows,20):null;
   stocks.forEach(s=>{try{const wk=wdir(weekly(s.rows));const rs=br!=null&&s.sym!==BM?ret(s.rows,20)-br:null;const a=analyze(s.rows,{wk,rs:s.sym===BM?null:rs});a.wk=wk;a.rs=rs;a.flags=flags(a,s.rows);res[s.sym]=a}catch(e){}})}
@@ -877,12 +879,13 @@ function renderHold(sym,r,plans){
   $('#holdNote').textContent=(big?'This holding is over 25% of your capital: consider trimming. ':'')+(deep?'Trend is down: don’t average down; respect the stop. ':'')+(hd.avg>(ov[0]||Infinity)?'Your average sits above the first resistance, so plan exits at levels, not at break-even.':'');
 }
 function renderPlans(plans,ptf,r){ptf=ptf||'D';const tfl=ptf==='D'?'daily':ptf==='W'?'weekly':ptf;
-  $('#cap').value=S.cap;$('#rp').value=S.rp;$('#riskAmt').textContent='Risk per trade '+inr(S.cap*S.rp/100);
+  $('#cap').value=S.cap;$('#rp').value=S.rp;$('#riskAmt').textContent=S.simple?'Max loss per trade '+inr(S.cap/100)+' (built in)':'Risk per trade '+inr(S.cap*S.rp/100);
   const SH=side==='S';$('#ptitle').textContent=(SH?'Trade plans (short)':'Trade plans (long)')+' · '+tfl+(pmode==='MIS'?' · intraday':'');[...$('#prodsel').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.prod===pmode)));[...$('#sidesel').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.side===side)));
   $('#pnote').textContent=SH?'Swing shorts need F&O: sell the stock future or buy a put, and only F&O stocks qualify. A short in the cash market must be closed the same day or it goes to auction with a penalty. Futures trade in fixed lots, so round the quantity to whole lots. When the daily trend is up, rally and sweep shorts use half size. Shorts can lose more than planned on a gap up.':'Quantity = risk amount ÷ (entry − stop). When the trend is down, pullback and sweep plans use half size.';
   if(pmode==='MIS'){$('#pnote').textContent='Intraday (MIS) at '+S.lev+'× leverage: quantity still comes from your ₹ risk, and leverage only lowers the margin needed, so a stop-out costs what the plan shows. '+(SH?'Intraday shorts are allowed in the cash market but must be closed the same day. ':'')+'No new entries after about 14:45; brokers square off MIS around 15:15–15:20. Daily loss limit: '+inr(S.cap*S.dl/100)+'.'+(ptf==='D'||ptf==='W'?' Switch the chart to 5m or 15m for intraday levels.':'');}
   else if(ptf!=='D'&&ptf!=='W')$('#pnote').textContent+=' These plans are built from the '+ptf+' chart: levels sit closer together, so stops are tighter and moves smaller. Use them for intraday trades or to time a swing entry. For intraday (MIS) positions, your broker squares off before the close, usually around 15:15–15:20.';
   $('#pgrid').innerHTML=plans.length?plans.map((p,i)=>{if(p.none)return '<div class="plan"><h4>'+esc(p.name)+'</h4><p class="trig mute">No suitable level on this chart.</p></div>';
+    if(S.simple)return '<div class="plan'+(p.best?' best':'')+'"><h4>'+esc(p.name)+(p.best?'<span>Best pick</span>':'')+'</h4><p class="trig">'+esc(p.trig)+'</p><dl class="kv">'+kv('Entry','<b>'+f2(p.entry)+'</b>')+kv('Stop-loss','<b>'+f2(p.stop)+'</b>','dn')+kv('Target 1','<b>'+f2(p.t1)+'</b>','up')+kv('Target 2',f2(p.t2),'up')+kv(p.side==='S'?'Shares to sell':'Shares to buy','<b>'+p.qty.toLocaleString('en-IN')+'</b>')+kv('Amount',inr(p.need))+kv('If stop-loss hits','−'+inr(p.risk),'dn')+'</dl>'+(p.against||p.dailyAgainst?'<p class="warn">Goes against the trend: riskier.</p>':'')+'<div class="row"><button type="button" class="primary" data-tk="'+i+'"'+(p.qty<1?' disabled':'')+'>Trade ticket</button><button type="button" data-copy="'+i+'"'+(p.qty<1?' disabled':'')+'>Copy order</button><button type="button" data-al="'+i+'">Alert at entry</button></div></div>';
     return '<div class="plan'+(p.best?' best':'')+'"><h4>'+esc(p.name)+(p.best?'<span>Best reward:risk</span>':'')+'</h4><p class="trig">'+esc(p.trig)+'</p><dl class="kv">'+
       kv('Entry',f2(p.entry))+kv('Stop (close)',f2(p.stop)+' <span class="mute">('+pct((p.stop/p.entry-1)*100)+')</span>','dn')+
       kv(p.meas?'Target 1 (2R)':'Target 1',f2(p.t1)+' <span class="mute">('+pct((p.t1/p.entry-1)*100)+')</span>','up')+kv(p.meas?'Target 2 (3R)':'Target 2',f2(p.t2)+' <span class="mute">('+pct((p.t2/p.entry-1)*100)+')</span>','up')+
@@ -1176,7 +1179,7 @@ $('#stSyncNow').addEventListener('click',async()=>{if(!syncOn){await pullSync();
 
 /* ---------- setup ---------- */
 function renderSetup(){$('#sCap').value=S.cap;$('#sRp').value=S.rp;$('#sLev').value=S.lev;$('#sDl').value=S.dl;
-  $('#sRiskTxt').textContent='Risk per trade '+inr(S.cap*S.rp/100)+' · intraday daily loss limit '+inr(S.cap*S.dl/100)+' · intraday buying power at '+S.lev+'× is '+inr(S.cap*S.lev)+'. Check your broker’s actual MIS margin for each stock.';
+  $('#sRiskTxt').textContent=S.simple?'Each trade is sized so that hitting the stop-loss costs at most '+inr(S.cap/100)+' (1% of your capital), and never uses more than your capital.':'Risk per trade '+inr(S.cap*S.rp/100)+' · intraday daily loss limit '+inr(S.cap*S.dl/100)+' · intraday buying power at '+S.lev+'× is '+inr(S.cap*S.lev)+'. Check your broker’s actual MIS margin for each stock.';
   if(!SRV){$('#stConn').innerHTML=kv('Live data','web version only');$('#stCheck').hidden=true;$('#stSyncNow').hidden=true;syncMsg('Sync works in the web version. Here, use Backup and Restore at the top.')}
   else{$('#stPass').hidden=true;document.querySelector('#stSec').insertAdjacentHTML('beforeend','')}}
 ['#sCap','#sRp','#sLev','#sDl'].forEach(id=>$(id).addEventListener('change',()=>{const c=+$('#sCap').value,r=+$('#sRp').value,l=+$('#sLev').value,d=+$('#sDl').value;if(c>=1000)S.cap=c;if(r>0&&r<=5)S.rp=r;if(l>=1&&l<=10)S.lev=l;if(d>0&&d<=10)S.dl=d;LS.set('zs-set',S);renderSetup();renderBoard();renderChart();toast('Settings saved.','up')}));
@@ -1208,7 +1211,7 @@ function renderIdeas(){[...$('#idTabs').children].forEach(c=>c.setAttribute('ari
     return '<div class="icard g'+esc(i.grade)+'"><div class="ih"><b>'+esc(i.sym)+'</b><span class="gb '+esc(i.grade)+'">'+esc(i.grade)+' · '+i.score+'</span></div>'+
       '<div class="mute" style="font-size:14px">'+(i.side==='S'?'<span class="dn">Short</span>':'<span class="up">Long</span>')+' · '+esc(i.setup)+' · '+(MIS?'intraday (MIS, cash)':'swing (delivery, cash)')+'</div>'+
       '<ul class="why">'+i.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+
-      '<dl class="kv">'+kv('Entry',f2(i.entry))+kv('Stop',f2(i.stop)+' <span class="mute">('+pct((i.stop/i.entry-1)*100)+')</span>','dn')+kv('Target 1',f2(i.t1)+' <span class="mute">('+pct((i.t1/i.entry-1)*100)+')</span>','up')+kv('Target 2',f2(i.t2),'up')+kv('Reward : risk',(+i.rr).toFixed(1)+' : 1')+kv(i.side==='S'?'Shares to sell':'Shares to buy',q.toLocaleString('en-IN')+' <span class="mute">(risk '+inr(q*rk)+')</span>')+kv('Position value',inr(q*i.entry))+(MIS&&S.lev>1?kv('Margin at '+S.lev+'×',inr(q*i.entry/S.lev)):kv('From your capital',inr(q*i.entry)+' <span class="mute">of '+inr(S.cap)+'</span>'))+'</dl>'+
+      (S.simple?'<dl class="kv">'+kv('Entry','<b>'+f2(i.entry)+'</b>')+kv('Stop-loss','<b>'+f2(i.stop)+'</b>','dn')+kv('Target 1','<b>'+f2(i.t1)+'</b>','up')+kv('Target 2',f2(i.t2),'up')+kv(i.side==='S'?'Shares to sell':'Shares to buy','<b>'+q.toLocaleString('en-IN')+'</b>')+kv('Amount',inr(q*i.entry))+kv('If stop-loss hits','−'+inr(q*rk),'dn')+'</dl>':'')+(S.simple?'':'<dl class="kv">'+kv('Entry',f2(i.entry))+kv('Stop',f2(i.stop)+' <span class="mute">('+pct((i.stop/i.entry-1)*100)+')</span>','dn')+kv('Target 1',f2(i.t1)+' <span class="mute">('+pct((i.t1/i.entry-1)*100)+')</span>','up')+kv('Target 2',f2(i.t2),'up')+kv('Reward : risk',(+i.rr).toFixed(1)+' : 1')+kv(i.side==='S'?'Shares to sell':'Shares to buy',q.toLocaleString('en-IN')+' <span class="mute">(risk '+inr(q*rk)+')</span>')+kv('Position value',inr(q*i.entry))+(MIS&&S.lev>1?kv('Margin at '+S.lev+'×',inr(q*i.entry/S.lev)):kv('From your capital',inr(q*i.entry)+' <span class="mute">of '+inr(S.cap)+'</span>'))+'</dl>')+
       (i.trig?'<p class="note" style="margin:0">'+esc(i.trig)+'</p>':'')+
       '<div class="row"><button type="button" class="primary" data-ia="ticket" data-i="'+k+'">Trade ticket</button><button type="button" data-ia="view" data-i="'+k+'">View</button><button type="button" data-ia="alert" data-i="'+k+'">Alert at entry</button>'+(wl.includes(i.sym)?'':'<button type="button" data-ia="watch" data-i="'+k+'">+ Watch</button>')+'</div></div>'}).join('')||'<p class="mute">No ideas passed the filters this time. On some days that’s the right answer.</p>')+'</div>'}
 $('#idTabs').addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(!b)return;idTab=b.dataset.it;LS.set('zs-idtab',idTab);renderIdeas()});
@@ -1230,6 +1233,12 @@ $('#idIntraRun').addEventListener('click',async()=>{if(idBusy)return;idBusy=true
   idBusy=false;$('#idIntraRun').disabled=false;idTab='intraday';await loadIdeas()});
 setInterval(()=>{if(SRV&&!document.hidden&&!$('[data-view=ideas]').hidden&&!idBusy)loadIdeas()},300000);
 
+/* ---------- simple mode ---------- */
+function applySimple(){document.body.classList.toggle('simple',!!S.simple);const c=$('#sSimple');if(c)c.checked=!!S.simple;const ic=$('#idCap');if(ic)ic.value=S.cap}
+$('#sSimple').addEventListener('change',e=>{if(e.target.checked){S.adv={rp:S.rp,lev:S.lev};S.rp=1;S.lev=1;S.simple=true}else{const a=S.adv||{};S.rp=a.rp>0?a.rp:1;S.lev=a.lev>0?a.lev:5;S.simple=false}
+  LS.set('zs-set',S);applySimple();renderSetup();renderBoard();renderChart();renderIdeas();toast(S.simple?'Simple mode on: only your capital is used.':'Advanced settings are back.','up')});
+$('#idCap').addEventListener('change',()=>{const c=+$('#idCap').value;if(c>=1000){S.cap=c;LS.set('zs-set',S);applySimple();renderIdeas();renderChart();toast('Capital saved.','up')}});
+applySimple();
 /* ---------- navigation ---------- */
 const VIEWS=['desk','ideas','scanner','portfolio','alerts','journal','setup','help'];
 function showView(){let v=(location.hash||'#desk').slice(1);if(!VIEWS.includes(v))v='desk';
