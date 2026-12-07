@@ -378,9 +378,9 @@ textarea{font:inherit;font-size:15px;width:100%;border:1px solid var(--line);bor
     <div class="sheet"><h3>Sync across devices</h3><p class="note" id="stSync" style="margin-top:0"></p><div class="row" style="margin-top:10px"><button type="button" id="stSyncNow">Sync now</button></div></div>
     <div class="sheet"><h3>Angel One safety</h3><ul>
       <li>Zone Scope only reads data. It never places, changes or cancels orders.</li>
-      <li>Every Angel One call is queued and spaced on the server (candles about 0.6 s apart and at most 90 a minute; quotes about 1 s apart and at most 40 a minute; logins at least 5 s apart).</li>
+      <li>Every Angel One call waits in one queue shared by all server copies: at least 1.2 s between candle requests and between quote requests, 2.5 s between symbol searches and 10 s between logins. If Angel One still says "slow down", Zone Scope waits and retries.</li>
       <li>One login session is shared and reused for hours, not repeated per request.</li>
-      <li>Results are cached, the scanner fetches one stock at a time, and nothing refreshes while this tab is hidden or the market is closed.</li>
+      <li>Candles and symbol codes are cached and shared, the page re-fetches a stock’s daily candles only when they are over 20 minutes old, the scanner fetches one stock at a time, and nothing refreshes while this tab is hidden or the market is closed.</li>
     </ul></div>
     <div class="sheet"><h3>Security</h3><ul id="stSec">
       <li>The site sends nothing until the server checks your password. Five wrong tries lock that network out for 15 minutes.</li>
@@ -975,8 +975,14 @@ async function loadDaily(sym){const j=await api('/api/candles?sym='+encodeURICom
   if(!rows.length)throw new Error('no data');mergeRows(sym,rows)}
 async function loadAll(){if(busy)return;busy=true;const errs=[];status('Connecting to Angel One…');
   if(isDemo){stocks=[];isDemo=false}
-  for(let i=0;i<wl.length;i++){const s=wl[i];lstat('Loading '+(i+1)+'/'+wl.length+': '+(s===BM?'NIFTY 50':s)+'…');
-    try{await loadDaily(s);liveOK=true}catch(e){if(e.message==='Session expired'){busy=false;return}errs.push(s+': '+e.message)}await sleep(380)}
+  const fetched=LS.get('zs-fetched',{})||{};
+  for(let i=0;i<wl.length;i++){const s=wl[i];const have=stocks.some(x=>x.sym===s&&x.rows.length>=60);
+    if(have&&Date.now()-(fetched[s]||0)<20*60000){liveOK=true;continue}   // fresh enough: live quotes keep it current
+    lstat('Loading '+(i+1)+'/'+wl.length+': '+(s===BM?'NIFTY 50':s)+'…');
+    let tries=0;for(;;){try{await loadDaily(s);liveOK=true;fetched[s]=Date.now();break}
+      catch(e){if(e.message==='Session expired'){busy=false;return}if(/slow down|busy/i.test(e.message)&&tries++<2){lstat('Angel One is busy, waiting a moment…');await sleep(4000*tries);continue}errs.push(s+': '+e.message);break}}
+    await sleep(1000)}
+  LS.set('zs-fetched',fetched);
   if(!stocks.length){stocks=demo();isDemo=true}
   save();recompute();if(!stocks.some(x=>x.sym===sel))sel=(stocks.find(x=>x.sym!==BM)||stocks[0]||{}).sym;renderAll();
   busy=false;stamp();setDot();lstat(errs.join(' · '),!!errs.length);
@@ -1009,7 +1015,7 @@ if(SRV){
     lstat('Adding '+s+'…');try{await loadDaily(s);wl.push(s);LS.set('zs-wl',wl);if(isDemo){stocks=stocks.filter(x=>x.sym===s);isDemo=false}sel=s;save();recompute();renderWL();renderAll();$('#wlin').value='';lstat('Added '+s+'.');refreshQuotes()}
     catch(err){if(err.message!=='Session expired')lstat(s+': '+err.message,true)}});
   $('#lref').addEventListener('click',()=>{Object.keys(intra).forEach(k=>delete intra[k]);loadAll()});
-  setInterval(()=>{setDot();if(document.hidden||!liveOK||busy||!mktOpen())return;refreshQuotes();if(Date.now()-lastMTF>600000)loadMTF();const tfv=$('#tf').value;if(tfv!=='D'&&tfv!=='W'&&sel)loadIntra(sel,tfv,true)},30000);
+  setInterval(()=>{setDot();if(document.hidden||!liveOK||busy||!mktOpen())return;refreshQuotes();if(Date.now()-lastMTF>900000)loadMTF();const tfv=$('#tf').value;if(tfv!=='D'&&tfv!=='W'&&sel)loadIntra(sel,tfv,true)},30000);
 }
 
 /* ---------- helpers: toasts, notifications, copy, orders ---------- */
@@ -1137,7 +1143,7 @@ async function runScan(){if(scanning)return;const U=SRV?universe():stocks.filter
   scanning=true;scStopF=false;$('#scRun').disabled=true;$('#scStop').hidden=false;const out=[],errs=[];const bm=stocks.find(s=>s.sym===BM),br=bm?ret(bm.rows,20):null;
   for(let i=0;i<U.length&&!scStopF;i++){const s=U[i];$('#scBar').style.width=(i/U.length*100)+'%';$('#scMsg').textContent='Scanning '+(i+1)+' of '+U.length+': '+s;
     try{let rows=null;const st=stocks.find(x=>x.sym===s);if(st&&st.rows.length>=60)rows=st.rows;else if(scData[s])rows=scData[s];
-      else if(SRV){if(document.hidden){i--;await sleep(2000);continue}const j=await api('/api/candles?sym='+encodeURIComponent(s)+'&tf=1D'+tq(s));setTok(s,j.token);rows=(j.rows||[]).map(r=>({t:String(r.t).slice(0,10),o:+r.o,h:+r.h,l:+r.l,c:+r.c,v:+r.v||0})).filter(r=>isFinite(r.c));scData[s]=rows;await sleep(650)}
+      else if(SRV){if(document.hidden){i--;await sleep(2000);continue}const j=await api('/api/candles?sym='+encodeURIComponent(s)+'&tf=1D'+tq(s));setTok(s,j.token);rows=(j.rows||[]).map(r=>({t:String(r.t).slice(0,10),o:+r.o,h:+r.h,l:+r.l,c:+r.c,v:+r.v||0})).filter(r=>isFinite(r.c));scData[s]=rows;await sleep(1100)}
       if(!rows||rows.length<60){errs.push(s+': not enough history');continue}
       const wk=wdir(weekly(rows)),rs=br!=null?ret(rows,20)-br:null,a=analyze(rows,{wk,rs});a.wk=wk;const fl=flags(a,rows);
       const best=sd=>makePlans(a,S.cap,S.rp,sd).filter(p=>!p.none).sort((x,y)=>y.rr-x.rr)[0]||null,bl=best('L'),bs=best('S'),ev=a.events[a.events.length-1];
@@ -1147,7 +1153,7 @@ async function runScan(){if(scanning)return;const U=SRV?universe():stocks.filter
   $('#scMsg').textContent=(scStopF?'Stopped. ':'Done. ')+out.length+' scanned'+(errs.length?'; '+errs.length+' skipped ('+errs.slice(0,3).join('; ')+(errs.length>3?'…':'')+')':'')+'.';renderScan()}
 $('#scRun').addEventListener('click',runScan);
 function renderScan(){const n=SRV?universe().length:stocks.filter(s=>s.sym!==BM).length;
-  $('#scInfo').textContent=SRV?n+' symbols. New symbols take about '+Math.max(1,Math.ceil(n*1.3/60))+' min, because requests are spaced out for Angel One.':'Without the web version, the scanner checks the '+n+' stocks you have loaded.';
+  $('#scInfo').textContent=SRV?n+' symbols. New symbols take about '+Math.max(1,Math.ceil(n*1.4/60))+' min, because requests are spaced out for Angel One.':'Without the web version, the scanner checks the '+n+' stocks you have loaded.';
   const all=(scan&&scan.rows)||[];let L=all;
   if(scF==='bull')L=all.filter(x=>x.score>=20&&x.bl&&x.bl.rr>=2);if(scF==='ob')L=all.filter(x=>x.flags.some(f=>/bull OB/.test(f)));if(scF==='brk')L=all.filter(x=>x.flags.includes('Breakout')||x.ev>0);if(scF==='mtf')L=all.filter(x=>x.score>=20&&x.wk>0);if(scF==='short')L=all.filter(x=>x.score<=-20&&x.bs&&x.bs.rr>=2);
   L=L.slice().sort((a,b)=>scF==='short'?a.score-b.score:b.score-a.score);const k=scF==='short'?'bs':'bl';
@@ -1161,7 +1167,7 @@ $('#scRows').addEventListener('click',async e=>{const v=e.target.closest('[data-
 /* ---------- multi-timeframe ---------- */
 const mtf={};let lastMTF=0;
 const mtfDir=rows=>{try{const a=analyze(rows);return a.score>=20?1:a.score<=-20?-1:0}catch(e){return 0}};
-async function loadMTF(){if(!SRV||!liveOK)return;lastMTF=Date.now();for(const s of wl){if(s===BM||!stocks.some(x=>x.sym===s))continue;for(const tf of ['15m','1h']){if(document.hidden)return;await loadIntra(s,tf,true);const ir=intra[s+'|'+tf];if(ir&&ir.length>=30)(mtf[s]=mtf[s]||{})[tf]=mtfDir(ir);await sleep(700)}}renderBoard()}
+async function loadMTF(){if(!SRV||!liveOK)return;lastMTF=Date.now();for(const s of wl){if(s===BM||!stocks.some(x=>x.sym===s))continue;for(const tf of ['15m','1h']){if(document.hidden||busy||scanning||idBusy)return;await loadIntra(s,tf,true);const ir=intra[s+'|'+tf];if(ir&&ir.length>=30)(mtf[s]=mtf[s]||{})[tf]=mtfDir(ir);await sleep(1800)}}renderBoard()}
 
 /* ---------- sync ---------- */
 let syncOn=false,syncT=0,applying=false;
@@ -1225,7 +1231,7 @@ $('#idCards').addEventListener('click',async e=>{const b=e.target.closest('[data
     if(act==='ticket'){renderAll();LS.set('zs-lot-'+i.sym,1);openTicket({name:i.setup+' idea',side:i.side,prod:MIS?'MIS':'CNC',entry:i.entry,stop:i.stop,t1:i.t1,tf:MIS?'15m':'D',qty:ideaQty(i)})}}
   catch(err){toast(i.sym+': '+err.message,'dn')}finally{b.disabled=false}});
 async function buildSwing(){if(idBusy)return;idBusy=true;$('#idSwingRun').disabled=true;$('#idProgW').hidden=false;let r,first=true;
-  try{do{r=await apiSend('POST','/api/ideas',{action:'step',job:'swing',restart:first});first=false;if(r.ok===false)throw new Error(r.error||'failed');$('#idProg').style.width=((r.progress||0)*100)+'%';$('#idMeta').textContent=r.skipped||('Scanning '+(r.scanned||0)+' of '+(r.count||'…')+' stocks. About '+Math.max(1,Math.ceil(((r.count||200)-(r.scanned||0))*0.75/60))+' min left (paced for Angel One).')}while(!r.done&&!r.skipped);toast('Swing ideas are ready.','up')}
+  try{do{r=await apiSend('POST','/api/ideas',{action:'step',job:'swing',restart:first});first=false;if(r.ok===false)throw new Error(r.error||'failed');$('#idProg').style.width=((r.progress||0)*100)+'%';$('#idMeta').textContent=r.skipped||('Scanning '+(r.scanned||0)+' of '+(r.count||'…')+' stocks. About '+Math.max(1,Math.ceil(((r.count||200)-(r.scanned||0))*1.3/60))+' min left (paced for Angel One).')}while(!r.done&&!r.skipped);toast('Swing ideas are ready.','up')}
   catch(e){toast(e.message,'dn')}idBusy=false;$('#idSwingRun').disabled=false;$('#idProgW').hidden=true;idTab='swing';await loadIdeas()}
 $('#idSwingRun').addEventListener('click',buildSwing);
 $('#idIntraRun').addEventListener('click',async()=>{if(idBusy)return;idBusy=true;$('#idIntraRun').disabled=true;$('#idMeta').textContent='Checking the shortlist on 15m charts…';
@@ -1251,7 +1257,7 @@ if(SRV)setTimeout(checkStatus,4000);
 
 function renderAll(){renderBoard();renderChart();renderJ();checkAlerts()}
 renderAll();showView();renderSetup();
-if(SRV){pullSync().finally(()=>loadAll().then(()=>{alLoad();loadMTF()}))}else{alLoad()}
+if(SRV){pullSync().finally(()=>loadAll().then(()=>{alLoad();setTimeout(loadMTF,20000)}))}else{alLoad()}
 if(!SRV)status(isDemo?'Showing sample data. Upload daily CSVs (one per stock, plus Nifty 50) to analyse your own. Add your holdings from the Your position panel.':'Loaded '+stocks.length+' series from this browser.');
 }
 </script>

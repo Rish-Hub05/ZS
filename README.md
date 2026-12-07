@@ -106,9 +106,11 @@ Every plan has **Trade ticket**: entry, stop, target, product (CNC or MIS), leve
 
 ## How Zone Scope stays inside Angel One's limits
 - It only reads data and never places, changes or cancels orders.
-- The server queues every Angel One call: candles at least 0.6 s apart and at most 90 a minute; quotes at least 1.1 s apart and at most 40 a minute; logins at least 5 s apart.
-- One login session is reused for 6 hours and shared through Redis.
-- Candles are cached for 15 to 120 s and symbol lookups for 24 h. The scanner fetches one stock at a time. Nothing refreshes while the tab is hidden or the market is closed.
+- **One queue shared by every server copy** (through Upstash): at least 1.2 s between candle requests and between quote requests, 2.5 s between symbol searches, 10 s between logins. Vercel may run several copies at once; they all wait their turn.
+- If Angel One still replies "exceeding access rate", the server waits (1.5 s, 3 s, 6 s) and retries instead of failing.
+- One login session is shared and reused for 6 hours; only one copy ever logs in at a time.
+- Candles are cached and shared between copies (daily: 10 min during market hours, 6 h after; intraday: 30–60 s). Symbol codes come from the daily F&O list and are kept for 30 days, so symbol searches are rare.
+- The page re-fetches a stock's daily candles only when they are over 20 minutes old (live quotes keep the last candle current), loads 15m/1h trends slowly in the background every 15 minutes, and pauses while the tab is hidden.
 
 ## Vercel free-plan note
 The Hobby plan allows up to 12 server functions per deployment. This project now uses all 12 (`api/*.js`), so new features must share an existing one.
